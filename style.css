@@ -80,6 +80,12 @@ main { --tight: clamp(.875rem, 2.2vw, 1.75rem); --group: clamp(2.5rem, 6vh, 3.5r
 }
 .deck { margin-top: var(--group); display: flex; flex-direction: column; align-items: center; gap: 1rem; }
 /* Transport and adjust rows share three equal columns, so −1 / Reset / +1 sit under prev / play / next. */
+/* "+1 min back" sits under the adjust row out of the flow, so showing it never moves the timer. */
+.deck { position: relative; }
+#back-step { position: absolute; top: calc(100% + 1rem); white-space: nowrap; opacity: 0; visibility: hidden;
+  transition: opacity calc(.3s * var(--anim)), visibility 0s calc(.3s * var(--anim)), background-color calc(.2s * var(--anim)); }
+#back-step.show { opacity: .75; visibility: visible; transition-delay: 0s; }
+#back-step.show:hover { opacity: 1; }
 .controls, .adjust { display: grid; grid-template-columns: repeat(3, 5.5rem); justify-items: center; align-items: center; }
 
 button {

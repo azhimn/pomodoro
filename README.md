@@ -18,7 +18,7 @@ By default you focus for 25 minutes, then take a 5-minute break. Every 4th break
 
 The page and the tab icon take the color of the current step. When a step ends you hear a digital-alarm beep, pitched differently for each step. You can also get a browser notification when the tab is in the background.
 
-Below the play button you can take a minute off, add one, or restart the current step. The next step waits until you press play, unless you turn on auto-start. Each new day starts again from the first focus step.
+Below the play button you can take a minute off, add one, or restart the current step. If a step ends before you notice, a "+1 min back to…" button shows up under those for one minute and takes you back to it. The next step waits until you press play, unless you turn on auto-start. Each new day starts again from the first focus step.
 
 ### Tasks
 
@@ -45,6 +45,7 @@ The ? button opens a short guide to the Pomodoro Technique and to this timer. It
 | →, L or D | Next step |
 | + / − | Add or take off a minute |
 | 0 | Restart this step |
+| W | Back to the step that just ended, +1 min |
 | T | Show or hide tasks |
 | I | Settings |
 | R | Report |

@@ -14,7 +14,7 @@ const DEFAULTS = {
   // Shortcut ids: optional Ctrl+/Alt+/Meta+/Shift+ prefixes, then the key ("k", "Space", "ArrowLeft", "?").
   keys: {
     toggle: ['Space', 'k', 's'], prev: ['ArrowLeft', 'j', 'a'], next: ['ArrowRight', 'l', 'd'],
-    plus: ['+', '='], minus: ['-'], reset: ['0'], tasks: ['t'],
+    plus: ['+', '='], minus: ['-'], reset: ['0'], back: ['w'], tasks: ['t'],
     settings: ['i'], report: ['r'], help: ['h'], shortcuts: ['?'],
   },
   font: 'system-ui, sans-serif',
@@ -65,6 +65,8 @@ function stepOf(idx, n = settings.cycle) {
 // At least 1 s, so 0 min 0 s can't make a step that ends instantly forever.
 const durMs = kind => Math.max(1, settings[kind].min * 60 + settings[kind].sec) * 1000;
 const label = s => `${STEPS[s.kind]} ${s.pos}/${settings.cycle} · Cycle ${s.cycle}`;
+// The step that just ended, while its "+1 min back" offer lasts (until 1 min after it ended).
+const backOffer = (b = state.back) => Number.isInteger(b?.idx) && Date.now() < b.until ? b : null;
 const remaining = () => state.endsAt ? state.endsAt - Date.now() : state.left ?? durMs(stepOf(state.idx).kind);
 
 function isLight(hex) {
@@ -128,12 +130,22 @@ function render() {
   $('#toggle').classList.toggle('running', running);
   $('#minus-min').disabled = remaining() <= 1000;
   $('#reset-step').disabled = !stepTouched();
+  const back = backOffer(), backBtn = $('#back-step');
+  backBtn.classList.toggle('show', !!back);
+  if (back && backBtn.dataset.idx !== String(back.idx)) {
+    const name = STEPS[stepOf(back.idx).kind];
+    backBtn.dataset.idx = back.idx;
+    backBtn.querySelector('span').textContent = `1 min back to ${name}`;
+    backBtn.ariaLabel = `Go back to ${name} and add a minute`;
+    hint(backBtn);
+  }
   $('#toggle').ariaLabel = running ? 'Pause' : 'Continue';
   hint($('#toggle'));
 }
 
 function setState(patch) {
-  if ('idx' in patch) patch.extra = 0; // minutes added with +1 belong to the step they were added to
+  // Minutes added with +1, the already-counted mark and the back offer belong to the step they were made for.
+  if ('idx' in patch) patch = { extra: 0, counted: false, back: null, ...patch };
   Object.assign(state, patch);
   save('pomo.state', state);
   render();
@@ -260,6 +272,16 @@ function resetStep() {
   setState({ idx: state.idx, left: null, endsAt: state.endsAt && Date.now() + durMs(stepOf(state.idx).kind), runFrom: state.endsAt && Date.now() });
   bump();
 }
+// Back to the step that just ended with 1 min, running. Time the next step already ran isn't counted;
+// the ended step already counted as finished, so finishing it again doesn't add another pomodoro.
+function extendBack() {
+  const back = backOffer();
+  if (!back) return;
+  stopAlarm();
+  click(settings.sound.resume);
+  setState({ idx: back.idx, endsAt: Date.now() + 60000, left: null, runFrom: Date.now(), extra: 60000, counted: true, day: dayKey() });
+  bump();
+}
 const stepTouched = () => !!state.endsAt || state.left != null || !!state.extra;
 function bump() {
   const t = $('#time');
@@ -267,12 +289,13 @@ function bump() {
 }
 function finish(sound) {
   const kind = stepOf(state.idx).kind;
-  if (state.runFrom) credit(kind, state.endsAt - state.runFrom, state.endsAt, true);
+  if (state.runFrom) credit(kind, state.endsAt - state.runFrom, state.endsAt, !state.counted);
   if (sound) alarm(settings[kind].hz);
   const newDay = settings.dailyReset && state.day && state.day !== dayKey();
   const idx = newDay ? 0 : state.idx + 1;
   const auto = settings.autoStart;
-  setState({ idx, endsAt: auto ? Date.now() + durMs(stepOf(idx).kind) : null, left: null, runFrom: auto ? Date.now() : null, day: dayKey() });
+  setState({ idx, endsAt: auto ? Date.now() + durMs(stepOf(idx).kind) : null, left: null, runFrom: auto ? Date.now() : null, day: dayKey(),
+    back: newDay ? null : { idx: state.idx, until: state.endsAt + 60000 } });
   if (sound) notify(kind, stepOf(idx).kind);
   if ($('#report').open) renderReport();
 }
@@ -283,6 +306,7 @@ $('#next').addEventListener('click', () => jump(1));
 $('#plus-min').addEventListener('click', () => addMinutes(1));
 $('#minus-min').addEventListener('click', () => addMinutes(-1));
 $('#reset-step').addEventListener('click', resetStep);
+$('#back-step').addEventListener('click', extendBack);
 addEventListener('pointerdown', stopAlarm);
 
 // ---- Keyboard shortcuts (editable in Settings, listed in Help) ----
@@ -299,6 +323,7 @@ const ACTIONS = {
   plus: { label: 'Add a minute', run: () => addMinutes(1) },
   minus: { label: 'Take off a minute', run: () => addMinutes(-1) },
   reset: { label: 'Restart this step', run: () => resetStep() },
+  back: { label: 'Back to the step that just ended, +1 min', run: () => extendBack() },
   tasks: { label: 'Show / hide tasks', run: () => {
     if (settings.showTodos) $('#toggle-todos').click();
     else { $('#toggle-todos').click(); $('#todo-add input').focus({ preventScroll: true }); }
@@ -355,7 +380,7 @@ addEventListener('keydown', e => {
 addEventListener('keyup', e => { if (e.key === ' ' && handledSpace) { e.preventDefault(); handledSpace = false; } });
 
 // Hover hints: native title = the button's label plus its first shortcut; aria-keyshortcuts lists them all.
-const BUTTON_ACTIONS = { 'open-help': 'help', 'open-settings': 'settings', 'open-report': 'report', 'toggle-todos': 'tasks', prev: 'prev', next: 'next', toggle: 'toggle', 'plus-min': 'plus', 'minus-min': 'minus', 'reset-step': 'reset' };
+const BUTTON_ACTIONS = { 'open-help': 'help', 'open-settings': 'settings', 'open-report': 'report', 'toggle-todos': 'tasks', prev: 'prev', next: 'next', toggle: 'toggle', 'plus-min': 'plus', 'minus-min': 'minus', 'reset-step': 'reset', 'back-step': 'back' };
 function hint(btn) {
   const keys = settings.keys[BUTTON_ACTIONS[btn.id]] ?? [];
   const title = keys.length ? `${btn.ariaLabel} (${keyLabel(keys[0])})` : btn.ariaLabel;
@@ -929,6 +954,7 @@ function selfTest() {
   console.assert(fmtDur(90 * 60000) === '1 h 30 min' && fmtDur(60 * 60000) === '1 h' && fmtDur(0) === '0 min', 'fmtDur');
   console.assert(keyId({ key: 'K', shiftKey: true }) === 'Shift+k' && keyId({ key: '?', shiftKey: true }) === '?' && keyId({ key: ' ' }) === 'Space' && keyId({ key: 'p', ctrlKey: true, altKey: true }) === 'Ctrl+Alt+p', 'keyId');
   console.assert(keyLabel('Ctrl+Shift+k') === 'Ctrl + Shift + K' && keyLabel('+') === '+' && keyLabel('Ctrl++') === 'Ctrl + +' && keyLabel('ArrowLeft') === '←', 'keyLabel');
+  console.assert(backOffer({ idx: 3, until: Date.now() + 1000 })?.idx === 3 && !backOffer({ idx: 3, until: Date.now() - 1 }) && !backOffer({ until: Date.now() + 1000 }) && !backOffer(null), 'backOffer');
   const sample = [{ text: 'a — b', done: null }, { text: 'Write — report', done: '2026-10-16 14:32 · Focus 3/4 · Cycle 2' }];
   console.assert(JSON.stringify(fromMarkdown(toMarkdown(sample))) === JSON.stringify(sample), 'markdown round-trip');
 }
@@ -939,7 +965,7 @@ selfTest();
 if (state.endsAt && remaining() <= 0) {
   if (settings.autoStart) {
     const kind = stepOf(state.idx).kind;
-    if (state.runFrom) credit(kind, state.endsAt - state.runFrom, state.endsAt, true);
+    if (state.runFrom) credit(kind, state.endsAt - state.runFrom, state.endsAt, !state.counted);
     let { idx, endsAt } = state;
     while (endsAt <= Date.now()) endsAt += durMs(stepOf(++idx).kind);
     setState({ idx, endsAt, runFrom: endsAt - durMs(stepOf(idx).kind), day: dayKey() });
