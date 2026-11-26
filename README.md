@@ -4,7 +4,7 @@ A pomodoro timer that runs entirely in your browser. It has no ads and needs no 
 
 ![A focus step runs out and hands off to the break; "+1 min back" returns to it](docs/timer.gif)
 
-<p align="center">
+<p>
   <img src="docs/phone-timer.jpg" width="31%" alt="Break step on a phone">
   <img src="docs/phone-report.jpg" width="31%" alt="Personal report with a 7-day streak and focus chart">
   <img src="docs/phone-settings.jpg" width="31%" alt="Settings panel">
