@@ -323,7 +323,7 @@ const ACTIONS = {
   plus: { label: 'Add a minute', run: () => addMinutes(1) },
   minus: { label: 'Take off a minute', run: () => addMinutes(-1) },
   reset: { label: 'Restart this step', run: () => resetStep() },
-  back: { label: 'Back to the step that just ended, +1 min', run: () => extendBack() },
+  back: { label: 'Back to the step that just ended, then add 1 minute', run: () => extendBack() },
   tasks: { label: 'Show / hide tasks', run: () => {
     if (settings.showTodos) $('#toggle-todos').click();
     else { $('#toggle-todos').click(); $('#todo-add input').focus({ preventScroll: true }); }
